@@ -128,6 +128,7 @@ export default function App() {
 
     setScreen('loading');
     setTranslationStatus('loading');
+    setSettings((current) => ({ ...current, showTranslation: true }));
     translationAbortRef.current?.abort();
 
     let blocks;
@@ -188,7 +189,7 @@ export default function App() {
       }
       setScreen('reader');
     }
-  }, [sourceText]);
+  }, [setSettings, sourceText]);
 
   const handleWordClick = useCallback(
     async (token) => {

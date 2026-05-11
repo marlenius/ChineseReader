@@ -14,7 +14,10 @@ export default function InputScreen({
       <section className="input-panel">
         <div className="brand-block">
           <h1>Hanzi Reader</h1>
-          <p>Paste Chinese text and get an interactive reader</p>
+          <p>
+            Paste Chinese text to get an interactive reader with pinyin, word
+            lookups, English translation, and stroke order practice.
+          </p>
         </div>
 
         <ErrorBanner message={error} />
@@ -37,7 +40,7 @@ export default function InputScreen({
             Sample text
           </button>
           <button
-            className="primary-button"
+            className="primary-button cta-button"
             type="button"
             disabled={isLoading}
             onClick={onAnalyze}
@@ -45,7 +48,10 @@ export default function InputScreen({
             {isLoading ? (
               <LoadingAnalyser label="Analyzing text" />
             ) : (
-              'Analyze ->'
+              <>
+                <span>Read with Pinyin</span>
+                <small>Adds pinyin, lookup, and translation</small>
+              </>
             )}
           </button>
         </div>

@@ -4,7 +4,7 @@ export const DEFAULT_SETTINGS = {
   theme: 'light',
   showPinyin: true,
   toneColors: true,
-  showTranslation: false,
+  showTranslation: true,
   highlightOnHover: true,
   hanziSize: 36,
   pinyinSize: 13,
