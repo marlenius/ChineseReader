@@ -29,6 +29,8 @@ export const HANZI_WRITER_DATA_BASE_URL =
 
 export const LOCAL_STORAGE_KEYS = {
   settings: 'hanzi-reader-settings',
+  settingsSections: 'hanzi-reader-settings-sections',
+  readerProgress: 'hanzi-reader-progress',
   lastText: 'hanzi-reader-last-text',
   strokeStats: 'hanzi-reader-stroke-stats',
 };

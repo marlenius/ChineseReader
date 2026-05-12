@@ -1,14 +1,26 @@
-import { RotateCcw, X } from 'lucide-react';
+import { ChevronDown, RotateCcw, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import RangeControl from './RangeControl.jsx';
 import SegmentedControl from './SegmentedControl.jsx';
 import SettingRow from './SettingRow.jsx';
 import Toggle from './Toggle.jsx';
+import { useLocalStorage } from '../hooks/useLocalStorage.js';
+import { LOCAL_STORAGE_KEYS } from '../utils/constants.js';
 import {
   preventDefaultAndStop,
   runWithStoppedEvent,
   stopEventPropagation,
 } from '../utils/eventGuards.js';
+
+const DEFAULT_SECTION_STATE = {
+  presets: true,
+  theme: true,
+  readingAids: true,
+  interaction: true,
+  typography: true,
+  audio: true,
+  writing: true,
+};
 
 const THEME_OPTIONS = [
   { value: 'light', label: 'Light' },
@@ -18,11 +30,38 @@ const THEME_OPTIONS = [
   { value: 'forest', label: 'Forest' },
 ];
 
-function SettingsSection({ title, children }) {
+function SettingsSection({ id, title, isExpanded, onToggle, children }) {
+  const panelId = `settings-section-${id}`;
+
   return (
     <section className="settings-section">
-      <h3>{title}</h3>
-      {children}
+      <h3>
+        <button
+          className="settings-section-toggle"
+          type="button"
+          aria-expanded={isExpanded}
+          aria-controls={panelId}
+          onClick={(event) => runWithStoppedEvent(event, onToggle)}
+          onDoubleClick={preventDefaultAndStop}
+        >
+          <span>{title}</span>
+          <ChevronDown size={18} aria-hidden="true" />
+        </button>
+      </h3>
+      <AnimatePresence initial={false}>
+        {isExpanded ? (
+          <motion.div
+            className="settings-section-content"
+            id={panelId}
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.18, ease: 'easeOut' }}
+          >
+            <div className="settings-section-content-inner">{children}</div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </section>
   );
 }
@@ -34,6 +73,18 @@ export default function SettingsPanel({
   onReset,
   onClose,
 }) {
+  const [sectionState, setSectionState] = useLocalStorage(
+    LOCAL_STORAGE_KEYS.settingsSections,
+    DEFAULT_SECTION_STATE,
+  );
+
+  const toggleSection = (sectionId) => {
+    setSectionState((current) => ({
+      ...current,
+      [sectionId]: !current[sectionId],
+    }));
+  };
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -89,7 +140,29 @@ export default function SettingsPanel({
               </div>
             </header>
 
-            <SettingsSection title="Theme">
+            <SettingsSection
+              id="presets"
+              title="Presets"
+              isExpanded={sectionState.presets}
+              onToggle={() => toggleSection('presets')}
+            >
+              <button
+                className="settings-reset-button settings-preset-button"
+                type="button"
+                onClick={(event) => runWithStoppedEvent(event, onReset)}
+                onDoubleClick={preventDefaultAndStop}
+              >
+                <RotateCcw size={16} />
+                Defaults
+              </button>
+            </SettingsSection>
+
+            <SettingsSection
+              id="theme"
+              title="Theme"
+              isExpanded={sectionState.theme}
+              onToggle={() => toggleSection('theme')}
+            >
               <SegmentedControl
                 value={settings.theme}
                 options={THEME_OPTIONS}
@@ -97,7 +170,12 @@ export default function SettingsPanel({
               />
             </SettingsSection>
 
-            <SettingsSection title="Display">
+            <SettingsSection
+              id="reading-aids"
+              title="Reading aids"
+              isExpanded={sectionState.readingAids}
+              onToggle={() => toggleSection('readingAids')}
+            >
               <SettingRow label="Show pinyin">
                 <Toggle
                   checked={settings.showPinyin}
@@ -119,6 +197,22 @@ export default function SettingsPanel({
                   onChange={(showTranslation) => onChange({ showTranslation })}
                 />
               </SettingRow>
+              <div className="tone-legend">
+                {[1, 2, 3, 4, 0].map((tone) => (
+                  <span className="tone-legend-item" key={tone}>
+                    <span className={`tone-dot tone-${tone}`} />
+                    {tone === 0 ? 'Neutral' : `Tone ${tone}`}
+                  </span>
+                ))}
+              </div>
+            </SettingsSection>
+
+            <SettingsSection
+              id="interaction"
+              title="Interaction"
+              isExpanded={sectionState.interaction}
+              onToggle={() => toggleSection('interaction')}
+            >
               <SettingRow label="Highlight on hover">
                 <Toggle
                   checked={settings.highlightOnHover}
@@ -128,7 +222,12 @@ export default function SettingsPanel({
               </SettingRow>
             </SettingsSection>
 
-            <SettingsSection title="Typography">
+            <SettingsSection
+              id="typography"
+              title="Typography"
+              isExpanded={sectionState.typography}
+              onToggle={() => toggleSection('typography')}
+            >
               <SettingRow label="Character size">
                 <RangeControl
                   value={settings.hanziSize}
@@ -170,7 +269,12 @@ export default function SettingsPanel({
               </SettingRow>
             </SettingsSection>
 
-            <SettingsSection title="Audio">
+            <SettingsSection
+              id="audio"
+              title="Audio"
+              isExpanded={sectionState.audio}
+              onToggle={() => toggleSection('audio')}
+            >
               <SettingRow label="Speech rate">
                 <RangeControl
                   value={settings.speechRate}
@@ -183,7 +287,12 @@ export default function SettingsPanel({
               </SettingRow>
             </SettingsSection>
 
-            <SettingsSection title="Writing">
+            <SettingsSection
+              id="writing"
+              title="Writing"
+              isExpanded={sectionState.writing}
+              onToggle={() => toggleSection('writing')}
+            >
               <SettingRow label="Show stroke order in word cards">
                 <Toggle
                   checked={settings.showStrokeOrder}
@@ -221,17 +330,6 @@ export default function SettingsPanel({
                   }
                 />
               </SettingRow>
-            </SettingsSection>
-
-            <SettingsSection title="Tone legend">
-              <div className="tone-legend">
-                {[1, 2, 3, 4, 0].map((tone) => (
-                  <span className="tone-legend-item" key={tone}>
-                    <span className={`tone-dot tone-${tone}`} />
-                    {tone === 0 ? 'Neutral' : `Tone ${tone}`}
-                  </span>
-                ))}
-              </div>
             </SettingsSection>
           </motion.aside>
         </motion.div>

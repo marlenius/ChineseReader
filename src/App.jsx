@@ -14,8 +14,27 @@ import {
   MAX_TEXT_LENGTH,
   OPENROUTER_MODEL,
 } from './utils/constants.js';
-import { clampNumber, collectUniqueCharacters, roundToStep, collectTopFrequentWords } from './utils/textUtils.js';
+import {
+  clampNumber,
+  collectTopFrequentWords,
+  collectUniqueCharacters,
+  roundToStep,
+} from './utils/textUtils.js';
 import { hasChineseChars } from './utils/toneUtils.js';
+
+const DEFAULT_READER_PROGRESS = {
+  screen: 'input',
+  sourceText: '',
+  analysedBlocks: [],
+  translation: '',
+  translationStatus: 'idle',
+  translationError: null,
+  selectedWord: null,
+  wordDetails: null,
+  wordStatus: 'idle',
+  isFocusMode: false,
+  scrollY: 0,
+};
 
 const DEFAULT_THEME_COLORS = {
   strokeColor: '#1f2328',
@@ -50,23 +69,107 @@ function isAbortError(error) {
   return error?.name === 'AbortError';
 }
 
+function hasReaderProgress(progress) {
+  return (
+    progress?.screen === 'reader' &&
+    typeof progress.sourceText === 'string' &&
+    progress.sourceText.trim().length > 0 &&
+    Array.isArray(progress.analysedBlocks) &&
+    progress.analysedBlocks.length > 0
+  );
+}
+
+function normalizeRestoredProgress(progress) {
+  if (!hasReaderProgress(progress)) {
+    return DEFAULT_READER_PROGRESS;
+  }
+
+  const translationStatus =
+    progress.translationStatus === 'loading'
+      ? progress.translation
+        ? 'success'
+        : 'idle'
+      : progress.translationStatus || 'idle';
+  const wordStatus = progress.wordDetails ? 'success' : 'idle';
+
+  return {
+    ...DEFAULT_READER_PROGRESS,
+    ...progress,
+    screen: 'reader',
+    translationStatus,
+    wordStatus,
+    scrollY: progress.scrollY ?? 0,
+  };
+}
+
+function createReaderProgressSnapshot({
+  screen,
+  sourceText,
+  analysedBlocks,
+  translation,
+  translationStatus,
+  translationError,
+  selectedWord,
+  wordDetails,
+  wordStatus,
+  isFocusMode,
+  scrollY,
+}) {
+  if (screen !== 'reader') {
+    return {
+      ...DEFAULT_READER_PROGRESS,
+      screen: screen === 'loading' ? 'input' : screen,
+      sourceText,
+    };
+  }
+
+  const savedWordDetails = wordStatus === 'success' ? wordDetails : null;
+
+  return {
+    screen,
+    sourceText,
+    analysedBlocks,
+    translation,
+    translationStatus: translationStatus === 'loading' ? 'idle' : translationStatus,
+    translationError,
+    selectedWord,
+    wordDetails: savedWordDetails,
+    wordStatus: savedWordDetails ? 'success' : 'idle',
+    isFocusMode,
+    scrollY,
+  };
+}
+
 export default function App() {
-  const [screen, setScreen] = useState('input');
+  const [readerProgress, setReaderProgress] = useLocalStorage(
+    LOCAL_STORAGE_KEYS.readerProgress,
+    DEFAULT_READER_PROGRESS,
+  );
+  const restoredProgress = normalizeRestoredProgress(readerProgress);
+  const [screen, setScreen] = useState(restoredProgress.screen);
   const [sourceText, setSourceText] = useLocalStorage(
     LOCAL_STORAGE_KEYS.lastText,
-    '',
+    restoredProgress.sourceText,
   );
-  const [analysedBlocks, setAnalysedBlocks] = useState([]);
-  const [translation, setTranslation] = useState('');
-  const [translationStatus, setTranslationStatus] = useState('idle');
-  const [translationError, setTranslationError] = useState(null);
+  const [analysedBlocks, setAnalysedBlocks] = useState(
+    restoredProgress.analysedBlocks,
+  );
+  const [translation, setTranslation] = useState(restoredProgress.translation);
+  const [translationStatus, setTranslationStatus] = useState(
+    restoredProgress.translationStatus,
+  );
+  const [translationError, setTranslationError] = useState(
+    restoredProgress.translationError,
+  );
   const [inputError, setInputError] = useState(null);
-  const [selectedWord, setSelectedWord] = useState(null);
-  const [wordDetails, setWordDetails] = useState(null);
-  const [wordStatus, setWordStatus] = useState('idle');
+  const [selectedWord, setSelectedWord] = useState(
+    restoredProgress.selectedWord,
+  );
+  const [wordDetails, setWordDetails] = useState(restoredProgress.wordDetails);
+  const [wordStatus, setWordStatus] = useState(restoredProgress.wordStatus);
   const [wordError, setWordError] = useState(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [isFocusMode, setIsFocusMode] = useState(false);
+  const [isFocusMode, setIsFocusMode] = useState(restoredProgress.isFocusMode);
   const [settings, setSettings] = useLocalStorage(
     LOCAL_STORAGE_KEYS.settings,
     DEFAULT_SETTINGS,
@@ -77,6 +180,8 @@ export default function App() {
   const translationAbortRef = useRef(null);
   const wordAbortRef = useRef(null);
   const activeWordKeyRef = useRef(null);
+  const latestScrollYRef = useRef(restoredProgress.scrollY);
+  const didRestoreScrollRef = useRef(false);
 
   const { isSpeaking, speakText, speakWord, stop } = useSpeech();
 
@@ -96,6 +201,101 @@ export default function App() {
     },
     [],
   );
+
+  useEffect(() => {
+    setReaderProgress(
+      createReaderProgressSnapshot({
+        screen,
+        sourceText,
+        analysedBlocks,
+        translation,
+        translationStatus,
+        translationError,
+        selectedWord,
+        wordDetails,
+        wordStatus,
+        isFocusMode,
+        scrollY: latestScrollYRef.current,
+      }),
+    );
+  }, [
+    analysedBlocks,
+    isFocusMode,
+    screen,
+    selectedWord,
+    setReaderProgress,
+    sourceText,
+    translation,
+    translationError,
+    translationStatus,
+    wordDetails,
+    wordStatus,
+  ]);
+
+  useEffect(() => {
+    if (
+      screen !== 'reader' ||
+      didRestoreScrollRef.current ||
+      typeof window === 'undefined'
+    ) {
+      return undefined;
+    }
+
+    didRestoreScrollRef.current = true;
+    let secondFrameId = null;
+
+    const firstFrameId = requestAnimationFrame(() => {
+      secondFrameId = requestAnimationFrame(() => {
+        window.scrollTo({
+          top: latestScrollYRef.current,
+          left: 0,
+          behavior: 'auto',
+        });
+      });
+    });
+
+    return () => {
+      cancelAnimationFrame(firstFrameId);
+
+      if (secondFrameId !== null) {
+        cancelAnimationFrame(secondFrameId);
+      }
+    };
+  }, [analysedBlocks.length, screen]);
+
+  useEffect(() => {
+    if (screen !== 'reader' || typeof window === 'undefined') {
+      return undefined;
+    }
+
+    let timeoutId = null;
+
+    const saveScrollPosition = () => {
+      timeoutId = null;
+      latestScrollYRef.current = window.scrollY;
+      setReaderProgress((current) => ({
+        ...current,
+        scrollY: latestScrollYRef.current,
+      }));
+    };
+
+    const handleScroll = () => {
+      if (timeoutId !== null) return;
+      timeoutId = window.setTimeout(saveScrollPosition, 250);
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('pagehide', saveScrollPosition);
+
+    return () => {
+      if (timeoutId !== null) {
+        clearTimeout(timeoutId);
+      }
+
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('pagehide', saveScrollPosition);
+    };
+  }, [screen, setReaderProgress]);
 
   const updateSettings = useCallback(
     (patch) => {

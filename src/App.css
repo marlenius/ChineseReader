@@ -654,9 +654,13 @@ button {
 }
 
 .word-section h3,
-.stroke-order-section h3,
-.settings-section h3 {
+.stroke-order-section h3 {
   margin: 0 0 10px;
+  font-size: 16px;
+}
+
+.settings-section h3 {
+  margin: 0;
   font-size: 16px;
 }
 
@@ -979,6 +983,57 @@ button {
   margin-top: 22px;
   padding-top: 18px;
   border-top: 1px solid var(--color-border);
+}
+
+.settings-section-toggle {
+  width: 100%;
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 0;
+  border-radius: 8px;
+  padding: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings-section-toggle:hover,
+.settings-section-toggle:focus-visible {
+  color: var(--color-accent);
+  outline: none;
+}
+
+.settings-section-toggle svg {
+  flex: 0 0 auto;
+  color: var(--color-muted);
+  transition: transform 160ms ease, color 160ms ease;
+}
+
+.settings-section-toggle:hover svg,
+.settings-section-toggle:focus-visible svg {
+  color: var(--color-accent);
+}
+
+.settings-section-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.settings-section-content {
+  overflow: hidden;
+}
+
+.settings-section-content-inner {
+  display: grid;
+  gap: 12px;
+}
+
+.settings-preset-button {
+  justify-self: start;
 }
 
 .segmented-control {
